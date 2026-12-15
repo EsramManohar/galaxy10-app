@@ -1,0 +1,9 @@
+{
+  "name": "galaxy10-app",
+  "image": "mcr.microsoft.com/devcontainers/python:3.11",
+  "features": {"ghcr.io/devcontainers/features/sshd:1": {"version": "latest"}},
+  "postCreateCommand": "pip install -r requirements.txt && python fetch_model.py && (setsid bash start.sh > start.log 2>&1 < /dev/null &)",
+  "postAttachCommand": "cd /workspaces/galaxy10-app && (curl -s -m 2 localhost:5000/health > /dev/null || nohup bash start.sh > start.log 2>&1 &)",
+  "forwardPorts": [5000],
+  "portsAttributes": {"5000": {"label": "Galaxy10 classifier", "onAutoForward": "openBrowser", "visibility": "public"}}
+}

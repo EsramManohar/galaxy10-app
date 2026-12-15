@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Galaxy Morphology Classifier</title>
+<style>
+:root{--bg:#0b1020;--card:#131a30;--line:#25304f;--fg:#e8ecf8;--mut:#93a0c4;--acc:#7aa2ff;--ok:#3ddc97;--warn:#ffb454}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:radial-gradient(1200px 500px at 50% -10%,#1a2550,var(--bg));color:var(--fg);font:16px/1.55 system-ui,sans-serif}
+main{max-width:820px;margin:0 auto;padding:40px 20px 80px}
+h1{font-size:2rem;margin:0 0 6px}h2{margin:40px 0 12px}p.sub{color:var(--mut);margin:0 0 24px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+input[type=file]{width:100%;color:var(--mut)}button{background:var(--acc);color:#0b1020;border:0;border-radius:10px;padding:10px 18px;font-weight:600;cursor:pointer;margin-top:12px}
+button:disabled{opacity:.5}img#pv{max-width:256px;border-radius:10px;margin-top:14px;display:none}
+.badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:.8rem;font-weight:600}
+.ok{background:#12372b;color:var(--ok)}.warn{background:#3b2b10;color:var(--warn)}
+.bar{height:8px;background:#0b1020;border-radius:6px;overflow:hidden;margin:4px 0 10px}.bar i{display:block;height:100%;background:var(--acc)}
+table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+#err{color:#ff7a7a;margin-top:12px}small,.mut{color:var(--mut)}
+</style></head><body><main>
+<h1>Galaxy Morphology Classifier</h1>
+<p class="sub">Upload a galaxy cut-out. A ResNet-18 trained on Galaxy10 DECaLS suggests one of 10 broad shape classes.</p>
+<div class="card">
+  <input type="file" id="f" accept="image/png,image/jpeg,image/webp">
+  <img id="pv" alt="preview"><br>
+  <button id="go">Classify</button>
+  <div id="err"></div>
+  <div id="res" style="display:none;margin-top:18px">
+    <span id="flag" class="badge"></span>
+    <h2 id="lab" style="margin:10px 0 2px"></h2>
+    <div class="mut" id="cf"></div><div id="tops" style="margin-top:12px"></div>
+    <small id="st"></small>
+  </div>
+</div>
+{% if m %}
+<h2>Measured results</h2>
+<div class="card"><table>
+<tr><th>Model (3 seeds, test set)</th><th>Macro-F1</th><th>Accuracy</th></tr>
+{% for k in ['pretrained','scratch'] %}<tr><td>ResNet-18 {{k}}</td>
+<td>{{'%.3f'|format(m.summary[k].test_macro_f1.mean)}} ± {{'%.3f'|format(m.summary[k].test_macro_f1.ci95)}}</td>
+<td>{{'%.3f'|format(m.summary[k].test_accuracy.mean)}} ± {{'%.3f'|format(m.summary[k].test_accuracy.ci95)}}</td></tr>{% endfor %}
+</table><p><small>± is a 95% confidence interval across 3 seeds. Predictions below {{thr}} confidence are flagged as uncertain.</small></p></div>
+{% endif %}
+<h2>Limits</h2>
+<p class="mut">Trained on 17,736 labelled images with volunteer-derived labels. Barely distinguishable classes (for example Disturbed) are often confused. Treat output as a triage aid, not ground truth.</p>
+</main>
+<script>
+const f=document.getElementById('f'),pv=document.getElementById('pv'),go=document.getElementById('go');
+f.onchange=()=>{const x=f.files[0];if(x){pv.src=URL.createObjectURL(x);pv.style.display='block'}};
+go.onclick=async()=>{
+  const err=document.getElementById('err'),res=document.getElementById('res');err.textContent='';res.style.display='none';
+  if(!f.files[0]){err.textContent='Choose an image first.';return}
+  const fd=new FormData();fd.append('image',f.files[0]);go.disabled=true;
+  try{
+    const r=await fetch('/api/predict',{method:'POST',body:fd});let j;
+    try{j=await r.json()}catch(e){j={error:'Server error ('+r.status+').'}}
+    if(!r.ok){err.textContent=j.error||'Request failed.';return}
+    const fl=document.getElementById('flag');
+    fl.textContent=j.uncertain?'Uncertain - check manually':'Confident';fl.className='badge '+(j.uncertain?'warn':'ok');
+    document.getElementById('lab').textContent=j.label;
+    document.getElementById('cf').textContent='confidence '+(j.confidence*100).toFixed(1)+'% (flag threshold '+(j.threshold*100).toFixed(0)+'%)';
+    document.getElementById('tops').innerHTML=j.top3.map(t=>`<div>${t.label} <span class="mut">${(t.prob*100).toFixed(1)}%</span></div><div class="bar"><i style="width:${t.prob*100}%"></i></div>`).join('');
+    document.getElementById('st').textContent=j.statement;res.style.display='block';
+  }catch(e){err.textContent='Could not reach the server.'}finally{go.disabled=false}
+};
+</script></body></html>

@@ -1,0 +1,7 @@
+__pycache__/
+.venv/
+model/
+model.zip
+*.pyc
+start.log
+app.log
