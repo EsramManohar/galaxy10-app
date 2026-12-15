@@ -1,50 +1,130 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Galaxy Morphology Classifier</title>
+<meta name="description" content="Upload a galaxy image and a ResNet-18 trained on Galaxy10 DECaLS suggests one of 10 morphology classes.">
 <style>
-:root{--bg:#0b1020;--card:#131a30;--line:#25304f;--fg:#e8ecf8;--mut:#93a0c4;--acc:#7aa2ff;--ok:#3ddc97;--warn:#ffb454}
+:root{--bg:#04060f;--glass:rgba(14,20,44,.62);--line:rgba(140,165,255,.18);--fg:#eaf0ff;--mut:#9fb0da;--acc:#8fb0ff;--acc2:#c79bff;--ok:#3ddc97;--warn:#ffb454}
 *{box-sizing:border-box}html{scroll-behavior:smooth}
-body{margin:0;background:radial-gradient(1200px 500px at 50% -10%,#1a2550,var(--bg));color:var(--fg);font:16px/1.55 system-ui,sans-serif}
-main{max-width:820px;margin:0 auto;padding:40px 20px 80px}
-h1{font-size:2rem;margin:0 0 6px}h2{margin:40px 0 12px}p.sub{color:var(--mut);margin:0 0 24px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
-input[type=file]{width:100%;color:var(--mut)}button{background:var(--acc);color:#0b1020;border:0;border-radius:10px;padding:10px 18px;font-weight:600;cursor:pointer;margin-top:12px}
-button:disabled{opacity:.5}img#pv{max-width:256px;border-radius:10px;margin-top:14px;display:none}
-.badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:.8rem;font-weight:600}
-.ok{background:#12372b;color:var(--ok)}.warn{background:#3b2b10;color:var(--warn)}
-.bar{height:8px;background:#0b1020;border-radius:6px;overflow:hidden;margin:4px 0 10px}.bar i{display:block;height:100%;background:var(--acc)}
-table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
-#err{color:#ff7a7a;margin-top:12px}small,.mut{color:var(--mut)}
-</style></head><body><main>
-<h1>Galaxy Morphology Classifier</h1>
-<p class="sub">Upload a galaxy cut-out. A ResNet-18 trained on Galaxy10 DECaLS suggests one of 10 broad shape classes.</p>
-<div class="card">
-  <input type="file" id="f" accept="image/png,image/jpeg,image/webp">
-  <img id="pv" alt="preview"><br>
-  <button id="go">Classify</button>
-  <div id="err"></div>
-  <div id="res" style="display:none;margin-top:18px">
-    <span id="flag" class="badge"></span>
-    <h2 id="lab" style="margin:10px 0 2px"></h2>
-    <div class="mut" id="cf"></div><div id="tops" style="margin-top:12px"></div>
-    <small id="st"></small>
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:hidden}
+#sky{position:fixed;inset:0;width:100%;height:100%;z-index:-2;display:block}
+.nebula{position:fixed;inset:0;z-index:-3;background:
+ radial-gradient(60vmax 40vmax at 15% 10%,rgba(88,64,200,.38),transparent 60%),
+ radial-gradient(50vmax 36vmax at 85% 30%,rgba(30,110,220,.28),transparent 62%),
+ radial-gradient(55vmax 40vmax at 50% 95%,rgba(180,60,170,.22),transparent 60%),
+ linear-gradient(#050816,#02030a)}
+nav{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;gap:22px;align-items:center;padding:14px 5vw;background:linear-gradient(rgba(4,6,15,.85),rgba(4,6,15,0));backdrop-filter:blur(6px)}
+nav b{margin-right:auto;letter-spacing:.04em}nav a{color:var(--mut);text-decoration:none;font-size:.92rem}nav a:hover{color:#fff}
+section{max-width:980px;margin:0 auto;padding:110px 22px 40px}
+.hero{min-height:92vh;display:flex;flex-direction:column;justify-content:center}
+h1{font-size:clamp(2.2rem,6vw,4.2rem);line-height:1.05;margin:0 0 16px;background:linear-gradient(100deg,#fff,var(--acc) 45%,var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font-size:1.7rem;margin:0 0 14px}.lead{color:var(--mut);max-width:620px;font-size:1.1rem}
+.cta{display:inline-block;margin-top:26px;padding:12px 24px;border-radius:999px;background:linear-gradient(100deg,var(--acc),var(--acc2));color:#071029;font-weight:700;text-decoration:none;width:fit-content}
+.stats{display:flex;flex-wrap:wrap;gap:12px;margin-top:34px}
+.stat{background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:12px 18px;min-width:140px;backdrop-filter:blur(8px)}
+.stat b{display:block;font-size:1.5rem}.stat span{color:var(--mut);font-size:.82rem}
+.card{background:var(--glass);border:1px solid var(--line);border-radius:18px;padding:22px;backdrop-filter:blur(10px)}
+.drop{display:block;border:1.5px dashed var(--line);border-radius:14px;padding:26px;text-align:center;color:var(--mut);cursor:pointer}
+.drop:hover,.drop.on{border-color:var(--acc);color:#fff}.drop input{display:none}
+#pv{max-width:240px;border-radius:12px;margin:14px auto 0;display:none}
+button{background:linear-gradient(100deg,var(--acc),var(--acc2));color:#071029;border:0;border-radius:10px;padding:11px 22px;font-weight:700;cursor:pointer;margin-top:14px}
+button:disabled{opacity:.5}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:20px}@media(max-width:700px){.row{grid-template-columns:1fr}nav a{display:none}}
+.badge{display:inline-block;padding:2px 12px;border-radius:99px;font-size:.8rem;font-weight:700}
+.ok{background:rgba(61,220,151,.15);color:var(--ok)}.warn{background:rgba(255,180,84,.15);color:var(--warn)}
+.bar{height:7px;background:rgba(255,255,255,.08);border-radius:6px;overflow:hidden;margin:4px 0 10px}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .5s}
+table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left}
+#err{color:#ff8a8a;margin-top:12px}.mut,small{color:var(--mut)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}.steps .card{padding:16px}.steps b{color:var(--acc)}
+.rv{opacity:0;transform:translateY(18px);transition:opacity .6s,transform .6s}.rv.in{opacity:1;transform:none}
+footer{text-align:center;color:var(--mut);padding:50px 20px 60px;font-size:.9rem}footer a{color:var(--acc)}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.rv{opacity:1;transform:none;transition:none}}
+</style></head><body>
+<div class="nebula"></div><canvas id="sky"></canvas>
+<nav><b>&#10022; Galaxy Classifier</b><a href="#try">Try it</a><a href="#how">How it works</a>{% if m %}<a href="#results">Results</a>{% endif %}<a href="#limits">Limits</a></nav>
+
+<section class="hero">
+  <h1>Read the shape<br>of a galaxy.</h1>
+  <p class="lead">Upload a telescope cut-out. A ResNet-18 trained on 17,736 Galaxy10 DECaLS images suggests one of ten morphology classes, and tells you when it is unsure.</p>
+  <a class="cta" href="#try">Classify an image</a>
+  {% if m %}<div class="stats">
+    <div class="stat"><b>{{'%.3f'|format(m.summary.pretrained.test_macro_f1.mean)}}</b><span>test macro-F1 (3 seeds)</span></div>
+    <div class="stat"><b>{{'%.1f'|format(100*m.summary.pretrained.test_accuracy.mean)}}%</b><span>test accuracy</span></div>
+    <div class="stat"><b>10</b><span>morphology classes</span></div>
+    <div class="stat"><b>CPU</b><span>~15 ms per image</span></div>
+  </div>{% endif %}
+</section>
+
+<section id="try" class="rv">
+  <h2>Try it</h2>
+  <div class="card">
+    <label class="drop" id="drop"><input type="file" id="f" accept="image/png,image/jpeg,image/webp">
+      <span id="dl">Drop a galaxy image here or click to choose (PNG, JPEG, WebP, up to 8 MB)</span></label>
+    <img id="pv" alt="preview" style="margin-left:auto;margin-right:auto">
+    <div style="text-align:center"><button id="go">Classify</button></div>
+    <div id="err"></div>
+    <div id="res" style="display:none;margin-top:20px">
+      <span id="flag" class="badge"></span>
+      <h2 id="lab" style="margin:10px 0 2px"></h2><div class="mut" id="cf"></div>
+      <div id="tops" style="margin-top:12px"></div><small id="st"></small>
+    </div>
   </div>
-</div>
-{% if m %}
-<h2>Measured results</h2>
-<div class="card"><table>
-<tr><th>Model (3 seeds, test set)</th><th>Macro-F1</th><th>Accuracy</th></tr>
-{% for k in ['pretrained','scratch'] %}<tr><td>ResNet-18 {{k}}</td>
-<td>{{'%.3f'|format(m.summary[k].test_macro_f1.mean)}} ± {{'%.3f'|format(m.summary[k].test_macro_f1.ci95)}}</td>
-<td>{{'%.3f'|format(m.summary[k].test_accuracy.mean)}} ± {{'%.3f'|format(m.summary[k].test_accuracy.ci95)}}</td></tr>{% endfor %}
-</table><p><small>± is a 95% confidence interval across 3 seeds. Predictions below {{thr}} confidence are flagged as uncertain.</small></p></div>
-{% endif %}
-<h2>Limits</h2>
-<p class="mut">Trained on 17,736 labelled images with volunteer-derived labels. Barely distinguishable classes (for example Disturbed) are often confused. Treat output as a triage aid, not ground truth.</p>
-</main>
+</section>
+
+<section id="how" class="rv">
+  <h2>How it works</h2>
+  <div class="steps">
+    <div class="card"><b>1. Upload</b><br><span class="mut">Your image is checked: readable, PNG/JPEG/WebP, under 8 MB, at least 32 px.</span></div>
+    <div class="card"><b>2. Prepare</b><br><span class="mut">Resized to 224&times;224 and normalised exactly as in training.</span></div>
+    <div class="card"><b>3. Predict</b><br><span class="mut">ResNet-18 (ImageNet pre-trained, fine-tuned) gives a probability for each class.</span></div>
+    <div class="card"><b>4. Flag</b><br><span class="mut">If the top probability is below {{ '%.2f'|format(thr) }}, the result is marked uncertain.</span></div>
+  </div>
+</section>
+
+{% if m %}<section id="results" class="rv">
+  <h2>Measured results</h2>
+  <div class="card"><table>
+    <tr><th>Model (test set, 3 seeds)</th><th>Macro-F1</th><th>Accuracy</th></tr>
+    {% for k in ['pretrained','scratch'] %}<tr><td>ResNet-18 {{k}}</td>
+    <td>{{'%.3f'|format(m.summary[k].test_macro_f1.mean)}} &plusmn; {{'%.3f'|format(m.summary[k].test_macro_f1.ci95)}}</td>
+    <td>{{'%.3f'|format(m.summary[k].test_accuracy.mean)}} &plusmn; {{'%.3f'|format(m.summary[k].test_accuracy.ci95)}}</td></tr>{% endfor %}
+  </table><p><small>&plusmn; is a 95% confidence interval across 3 seeds. Fixed stratified 70/15/15 split.</small></p></div>
+</section>{% endif %}
+
+<section id="limits" class="rv">
+  <h2>Limits</h2>
+  <div class="card"><p class="mut" style="margin:0">Labels come from volunteers, so neighbouring classes (for example Merging and Disturbed) are often confused. The model only knows ten classes and can answer confidently for images that are not galaxies. Treat results as triage support, not ground truth.</p></div>
+</section>
+<footer>Galaxy10 DECaLS &middot; ResNet-18 &middot; <a href="https://github.com/EsramManohar/galaxy10-app">Source on GitHub</a></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js"></script>
 <script>
-const f=document.getElementById('f'),pv=document.getElementById('pv'),go=document.getElementById('go');
-f.onchange=()=>{const x=f.files[0];if(x){pv.src=URL.createObjectURL(x);pv.style.display='block'}};
+// smooth inertial scroll (Lenis); falls back to CSS smooth scroll if the CDN is blocked
+if(window.Lenis&&!matchMedia("(prefers-reduced-motion:reduce)").matches){const L=new Lenis({lerp:.09});(function r(t){L.raf(t);requestAnimationFrame(r)})(0);
+  document.querySelectorAll('a[href^="#"]').forEach(a=>a.addEventListener("click",e=>{e.preventDefault();L.scrollTo(a.getAttribute("href"),{offset:-60})}))}
+// starfield: ~160 stars, parallax with scroll, paused when the tab is hidden
+(function(){
+  const c=document.getElementById('sky'),x=c.getContext('2d');let W,H,S=[],y0=0,run=true;
+  const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  function size(){W=c.width=innerWidth;H=c.height=innerHeight;
+    S=Array.from({length:Math.min(220,Math.floor(W*H/9000))},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.3+.2,z:Math.random()*.9+.1,t:Math.random()*6}))}
+  function draw(t){if(!run)return;x.clearRect(0,0,W,H);
+    for(const s of S){const yy=((s.y-y0*s.z*.25)%H+H)%H,a=.45+.55*Math.sin(t/900+s.t);
+      x.globalAlpha=still?.8:a*s.z+.15;x.fillStyle=s.z>.8?'#cfdcff':'#fff';x.beginPath();x.arc(s.x,yy,s.r,0,6.283);x.fill()}
+    if(!still)requestAnimationFrame(draw)}
+  addEventListener('resize',size);addEventListener('scroll',()=>{y0=scrollY;if(still)draw(0)},{passive:true});
+  document.addEventListener('visibilitychange',()=>{run=!document.hidden;if(run)requestAnimationFrame(draw)});
+  size();requestAnimationFrame(draw);
+})();
+// reveal on scroll
+const io=new IntersectionObserver(e=>e.forEach(i=>{if(i.isIntersecting){i.target.classList.add('in');io.unobserve(i.target)}}),{threshold:.12});
+document.querySelectorAll('.rv').forEach(n=>io.observe(n));
+// upload + classify
+const f=document.getElementById('f'),pv=document.getElementById('pv'),go=document.getElementById('go'),drop=document.getElementById('drop');
+function pick(file){if(!file)return;pv.src=URL.createObjectURL(file);pv.style.display='block';document.getElementById('dl').textContent=file.name}
+f.onchange=()=>pick(f.files[0]);
+['dragenter','dragover'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('on')}));
+['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('on')}));
+drop.addEventListener('drop',ev=>{if(ev.dataTransfer.files[0]){f.files=ev.dataTransfer.files;pick(f.files[0])}});
 go.onclick=async()=>{
   const err=document.getElementById('err'),res=document.getElementById('res');err.textContent='';res.style.display='none';
   if(!f.files[0]){err.textContent='Choose an image first.';return}
