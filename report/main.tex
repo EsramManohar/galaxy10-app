@@ -1,0 +1,84 @@
+\documentclass[conference,a4paper]{IEEEtran}
+\usepackage{graphicx,booktabs,amsmath,cite,url,hyperref,xcolor,tikz}
+\newcommand{\VIDEO}{{\color{red}[VIDEO URL: add the unlisted link here]}}
+\begin{document}
+\title{Galaxy Morphology Classification with Transfer Learning: From Notebook to Deployed Application}
+\author{\IEEEauthorblockN{Manohar Esram}\IEEEauthorblockA{Student ID A00099634 \\ MSc, University of Roehampton \\ CMP-L016-0 Deep Learning Applications}}
+\maketitle
+\begin{abstract}
+Astronomical surveys produce images faster than people can classify them. We fine-tune an ImageNet-pretrained ResNet-18 on Galaxy10 DECaLS (17,736 images, 10 morphology classes) and compare it with the same network trained from scratch, using a stratified 70/15/15 split, class balancing, and three random seeds. On the held-out test set the pretrained model reaches macro-F1 0.818 $\pm$ 0.010 and the scratch model 0.725 $\pm$ 0.045 (mean $\pm$ 95\% CI over three seeds). A confidence threshold chosen on validation data flags uncertain predictions; on the test set the retained 83.5\% of images reach 89.6\% accuracy. The model is deployed as a CPU-only Flask application with automated tests, parity checks and a public demo. Links: code \url{https://github.com/EsramManohar/galaxy10-app}, notebook \url{https://colab.research.google.com/drive/1mzQtj7lnlJcdtvZMdmzqj6psLNYVTbfE}, video \VIDEO.
+\end{abstract}
+\begin{IEEEkeywords}galaxy morphology, transfer learning, ResNet-18, class imbalance, calibration, deployment\end{IEEEkeywords}
+
+\section{Introduction}
+Galaxy shape carries information about formation history, mergers and evolution, but labelling images by hand does not scale to modern surveys. The task here is to assign one of ten broad morphology classes to a galaxy image as a decision-support tool for research triage, not as a replacement for astronomers. The research question, set in the Milestone 1 proposal, is whether ImageNet transfer learning outperforms training from scratch on Galaxy10 DECaLS. Success was defined in advance as strong macro-F1, useful per-class recall and honest uncertainty reporting. The contributions are: a controlled pre-training comparison over three seeds; a per-class and calibration analysis; an uncertainty flag with a validation-chosen threshold; and a tested, reproducible application.
+
+\section{Background}
+\textbf{Supervised learning.} The existing volunteer-derived labels act as targets, which suits a bounded ten-class problem. \textbf{Transfer learning.} A network pre-trained on ImageNet supplies generic edge and texture features; only the last layer is replaced and the whole network is fine-tuned. \textbf{ResNet-18.} Residual connections let a small convolutional network (11.2M parameters) train stably~\cite{he2016}; it is cheap enough to serve on CPU. \textbf{Metrics.} Accuracy hides weak minority classes, so macro-F1 (mean of per-class F1) is the primary metric, with balanced accuracy and per-class results as support. \textbf{Calibration.} A model is calibrated when its confidence matches its accuracy; modern networks are often over-confident~\cite{guo2017}. We measure the expected calibration error (ECE) with 15 bins.
+
+\section{Related Work}
+Leung and Bovy introduced Galaxy10 as a compact ten-class benchmark built from Galaxy Zoo labels~\cite{leung2019}; the DECaLS version used here is archived on Zenodo~\cite{leung2024}. The labels come from volunteer consensus in Galaxy Zoo DECaLS~\cite{walmsley2022}, so they carry human disagreement, which matters for borderline classes. A benchmark paper on multimodal astronomy data reports that ImageNet-style pre-training can improve Galaxy10 DECaLS results, with baselines varying by architecture and pre-training source~\cite{mmu2024}. Le et al.\ report 87\% accuracy for EfficientNetB5 transfer learning against 80\% for a randomly initialised ResNet50 and 67\% for a custom CNN in their setup~\cite{le2025}. Lagman et al.\ report around 90\% for ResNet101 and InceptionV4 on a spatially augmented variant~\cite{lagman2026}, and a 2026 study of astronomy augmentations finds that sensible augmentation helps but its gains shrink as data grows~\cite{aug2026}. These numbers use different splits and preprocessing and are not directly comparable with ours; they motivate the transfer-learning comparison and the use of rotation and flip augmentation.
+
+\section{Data}
+Galaxy10 DECaLS contains 17,736 colour images of 256$\times$256 pixels (g, r, z bands) in ten classes~\cite{leung2019,leung2024}. It is strongly imbalanced: the smallest class (cigar-shaped smooth) has 334 images while the largest has over 3,000. The Zenodo record does not state a licence in the metadata we checked, so we cite the dataset, use it for analysis, and do \emph{not} redistribute it; the repository contains only five sample images for the parity test, no dataset. Known issues are class imbalance, borderline morphology (for example Disturbed versus Merging), image noise and resolution, and possible duplicate galaxies. The file has no stable object identifier beyond sky position, and we did not deduplicate; any duplicate across splits would inflate scores slightly, which we list as a limitation. The split is stratified 70/15/15 with seed 42, giving 12,415 training, 2,660 validation and 2,661 test images. The galaxies are independent examples, so a random stratified split is appropriate. The test set was used only after training had finished, once per trained model.
+
+\section{Methodology}
+\textbf{Pre-processing.} Images are resized to 224$\times$224 and normalised with ImageNet statistics. \textbf{Augmentation (training only).} Random horizontal and vertical flips and random rotation within $\pm90^{\circ}$; galaxies have no preferred orientation, so these keep the morphology intact. \textbf{Models.} (B) ResNet-18 with ImageNet weights and a new 10-way final layer, fine-tuned end to end, learning rate $10^{-4}$, with a class-balanced weighted sampler (the best configuration in Milestone 2 validation); (A) the same architecture from random initialisation, learning rate $10^{-3}$, with class-weighted cross-entropy. Both use AdamW~\cite{adamw} with weight decay $10^{-4}$, batch size 64, mixed precision, at most 15 epochs, best-checkpoint selection on validation macro-F1 and early stopping with patience 4. \textbf{Seeds.} Each model is trained with seeds 42, 43 and 44; the split is fixed. \textbf{Uncertainty flag.} A prediction is flagged when its top softmax probability is below a threshold $\tau$ chosen on the validation set as the smallest value in $\{0.50,0.55,\dots,0.95\}$ for which accuracy on retained validation images is at least 0.90. Implementation uses PyTorch~\cite{pytorch}.
+
+\section{Experiments and Evaluation}
+Primary metric: macro-F1 on the test set. Supporting metrics: balanced accuracy, accuracy, per-class precision, recall and F1, a confusion matrix, ECE, and coverage versus accuracy for the uncertainty flag. Confidence intervals are $t$-based 95\% intervals over three seeds (2 degrees of freedom, $t=4.30$); with three seeds they are wide and should be read as indicative. Table~\ref{tab:runs} lists every run. The primary deployed model is the pretrained seed-42 model, fixed before looking at test results.
+\begin{table}[t]\centering\caption{All runs (fixed split; test set evaluated once per trained model).}\label{tab:runs}\footnotesize
+\begin{tabular}{lrrrrr}\toprule model & seed & epochs & val F1 & test F1 & test acc \\\midrule
+pretrained & 42 & 13 & 0.824 & 0.815 & 0.830 \\
+pretrained & 43 & 15 & 0.831 & 0.822 & 0.834 \\
+pretrained & 44 & 15 & 0.825 & 0.817 & 0.833 \\
+scratch & 42 & 15 & 0.759 & 0.745 & 0.768 \\
+scratch & 43 & 15 & 0.731 & 0.721 & 0.744 \\
+scratch & 44 & 15 & 0.729 & 0.709 & 0.728 \\\\\bottomrule\end{tabular}\end{table}
+\begin{figure}[t]\centering\includegraphics[width=0.98\columnwidth]{report/figs/curves.png}\caption{Training loss and validation macro-F1, seed 42.}\label{fig:curves}\end{figure}
+
+\section{Results and Discussion}
+\textbf{Pre-training.} Over three seeds the pretrained model scores macro-F1 0.818 $\pm$ 0.010, balanced accuracy 0.829 $\pm$ 0.008 and accuracy 0.832 $\pm$ 0.005; the scratch model scores 0.725 $\pm$ 0.045, 0.742 $\pm$ 0.065 and 0.747 $\pm$ 0.050 ($\pm$ is the 95\% interval). The difference between the two models is larger than their combined confidence intervals, so the benefit of ImageNet pre-training is supported on this split. Our absolute accuracy is of the same order as the 80--90\% figures reported in the literature~\cite{le2025,lagman2026}, but those use different splits, so we make no ranking claim.
+
+\textbf{Per class.} Table~\ref{tab:pc} shows the deployed model. The best class is Round Smooth (F1 0.92) and the weakest is Disturbed (F1 0.56). The three largest confusions are: Unbarred Loose Spiral predicted as Unbarred Tight Spiral (49 images); Unbarred Tight Spiral predicted as Unbarred Loose Spiral (30 images); Unbarred Loose Spiral predicted as Disturbed (29 images). These are neighbouring or visually overlapping morphologies, which matches the borderline-label risk named in Milestone 1 (Fig.~\ref{fig:cm}).
+\begin{table}[t]\centering\caption{Per-class test results, deployed model (pretrained, seed 42).}\label{tab:pc}\footnotesize
+\begin{tabular}{lrrrr}\toprule class & P & R & F1 & n \\\midrule
+Disturbed & 0.57 & 0.56 & 0.56 & 162 \\
+Merging & 0.85 & 0.88 & 0.87 & 278 \\
+Round Smooth & 0.93 & 0.90 & 0.92 & 397 \\
+In-between Round Smooth & 0.93 & 0.90 & 0.91 & 304 \\
+Cigar-shaped Smooth & 0.66 & 0.88 & 0.75 & 50 \\
+Barred Spiral & 0.94 & 0.78 & 0.85 & 307 \\
+Unbarred Tight Spiral & 0.70 & 0.80 & 0.75 & 275 \\
+Unbarred Loose Spiral & 0.73 & 0.70 & 0.72 & 394 \\
+Edge-on without Bulge & 0.88 & 0.95 & 0.91 & 213 \\
+Edge-on with Bulge & 0.89 & 0.93 & 0.91 & 281 \\\\\bottomrule\end{tabular}\end{table}
+\begin{figure}[t]\centering\includegraphics[width=0.98\columnwidth]{report/figs/confusion.png}\caption{Test confusion matrix of the deployed model.}\label{fig:cm}\end{figure}
+
+\textbf{Calibration and uncertainty.} The deployed model has ECE 0.032 on the test set (0.028 on validation; Fig.~\ref{fig:rel}). Table~\ref{tab:thr} shows the validation sweep; the chosen $\tau=0.65$ keeps 83.5\% of test images at 89.6\% accuracy, while the flagged images are only 49.9\% correct. The flag therefore does what Milestone 1 asked: it sends the hard cases to a human.
+\begin{table}[t]\centering\caption{Validation sweep of the confidence threshold.}\label{tab:thr}\footnotesize
+\begin{tabular}{rrr}\toprule $\tau$ & coverage & accuracy kept \\\midrule
+0.50 & 94.6\% & 87.0\% \\
+0.60 & 88.2\% & 89.7\% \\
+0.70 & 81.5\% & 91.3\% \\
+0.80 & 74.1\% & 93.2\% \\
+0.90 & 60.5\% & 95.7\% \\\\\bottomrule\end{tabular}\end{table}
+\begin{figure}[t]\centering\includegraphics[width=0.7\columnwidth]{report/figs/reliability.png}\caption{Reliability diagram on the test set.}\label{fig:rel}\end{figure}
+
+\textbf{Failure analysis.} Fig.~\ref{fig:err} shows the eight most confident wrong test predictions. Most are cases where the volunteer label is itself arguable (a merging pair versus a disturbed galaxy, or a tilted spiral versus an edge-on disc). The threshold cannot catch these because the model is sure; this is the main limit of confidence-based flagging and a reason to describe outputs as approximate.
+\begin{figure*}[t]\centering\includegraphics[width=0.8\textwidth]{report/figs/errors.png}\caption{Most confident test errors of the deployed model.}\label{fig:err}\end{figure*}
+
+\textbf{Threats to validity.} Three seeds give wide intervals; one fixed split; no deduplication; labels are volunteer consensus, not ground truth; and the results are for DECaLS cut-outs at one resolution, so images from other surveys may behave differently, as the unseen tests in Section~\ref{sec:app} suggest.
+
+\section{Application and Deployment}\label{sec:app}
+The model leaves the notebook as two files, \texttt{model.pth} and \texttt{config.json} (class names, input size, normalisation, threshold), attached to a GitHub release with a SHA-256 checksum. A Flask application (browser $\rightarrow$ \texttt{POST /api/predict} $\rightarrow$ inference module $\rightarrow$ model) validates the upload (present, non-empty, $\le$8~MB, decodable, PNG/JPEG/WebP, $\ge$32~px), runs the network on CPU, and shows the class, confidence, top three probabilities, an \emph{uncertain} flag, and the statement that the output is approximate triage support. The inference module reuses the notebook's model builder and evaluation transform. Evidence from the automated tests: \emph{parity}: three test images give the same top-class probability in the notebook (GPU) and the application (CPU), maximum difference over all classes 1.0e-06; \emph{unseen inputs}: andromeda m31 $\rightarrow$ Merging (0.41, uncertain); cat not a galaxy $\rightarrow$ Merging (0.71, confident); sombrero m104 $\rightarrow$ Merging (0.48, uncertain); \emph{invalid inputs}: empty file, text renamed to .png, GIF, tiny image and a missing field all return a message with status 400, never a crash; \emph{speed}: median 13.2 ms per request on a laptop CPU. The application starts from a clean clone with \texttt{pip install -r requirements.txt}, \texttt{python fetch\_model.py} and \texttt{python app.py}; the model download is the only network use and it needs no GPU or notebook. A public demo runs in a GitHub Codespace (\url{https://sturdy-space-succotash-r7gv495vp5x425jj4-5000.app.github.dev}); it stops when idle. Limits: the model knows only the ten classes, will give a confident-looking answer for some non-galaxy images, and should not be used as scientific ground truth.
+
+\section{Conclusion}
+Fine-tuning an ImageNet-pretrained ResNet-18 on Galaxy10 DECaLS reached test macro-F1 0.818 $\pm$ 0.010 against 0.725 $\pm$ 0.045 from scratch. The comparison, calibration analysis and uncertainty flag give a classifier whose weaknesses are measured: neighbouring morphologies are confused and confident errors exist. Future work: group-aware deduplication by sky position, more seeds, soft targets from Galaxy Zoo vote fractions, and testing on images from other surveys.
+
+\appendix[AI-use declaration]
+\emph{(Draft: edit so it states exactly how you used AI.)} AI assistance (Anthropic Claude) was used to help write the training and application code, the automated tests and the first draft of this report. The project idea, dataset choice and evaluation plan come from the Milestone 1 proposal. All experiments were run in Google Colab and all reported numbers come from the saved outputs in the repository (\texttt{metrics.json}, \texttt{evidence.json}). The author reviewed the code and text and is responsible for the submitted work.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+\end{document}
