@@ -29,6 +29,13 @@ def test_index(client):
     assert b"Galaxy Morphology" in client.get("/").data
 
 
+def test_sample_served_and_others_blocked(client):
+    ok = client.get("/samples/sample_1.png")
+    assert ok.status_code == 200 and ok.mimetype == "image/png"
+    assert client.get("/samples/parity.json").status_code == 404
+    assert client.get("/samples/..%2Fapp.py").status_code == 404
+
+
 def test_parity_with_notebook(client):
     par = json.load(open(os.path.join(ROOT, "samples", "parity.json")))
     assert len(par) >= 3

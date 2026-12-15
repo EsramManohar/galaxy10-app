@@ -2,8 +2,9 @@
 import io
 import json
 import os
+import re
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, abort, jsonify, render_template, request, send_from_directory
 from PIL import Image, UnidentifiedImageError
 
 from predictor import Classifier
@@ -37,6 +38,13 @@ def too_big(_):
 @app.get("/")
 def index():
     return render_template("index.html", m=metrics(), thr=clf.threshold)
+
+
+@app.get("/samples/<name>")
+def sample(name):
+    if not re.fullmatch(r"sample_\d\.png", name):
+        abort(404)
+    return send_from_directory(os.path.join(os.path.dirname(os.path.abspath(__file__)), "samples"), name, max_age=3600)
 
 
 @app.get("/health")
