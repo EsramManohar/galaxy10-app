@@ -1,0 +1,123 @@
+{
+ "parity": [
+  {
+   "file": "sample_0.png",
+   "true": "Round Smooth",
+   "notebook": 0.9096,
+   "app": 0.9096,
+   "label": "Round Smooth",
+   "maxdiff": 0.0
+  },
+  {
+   "file": "sample_1.png",
+   "true": "Barred Spiral",
+   "notebook": 0.9259,
+   "app": 0.9259,
+   "label": "Barred Spiral",
+   "maxdiff": 1.000000000001e-06
+  },
+  {
+   "file": "sample_2.png",
+   "true": "Edge-on with Bulge",
+   "notebook": 0.9783,
+   "app": 0.9783,
+   "label": "Edge-on without Bulge",
+   "maxdiff": 0.0
+  }
+ ],
+ "unseen": [
+  {
+   "file": "unseen_andromeda_m31.jpg",
+   "label": "Merging",
+   "confidence": 0.4089,
+   "uncertain": true,
+   "top3": [
+    [
+     "Merging",
+     0.4089
+    ],
+    [
+     "Barred Spiral",
+     0.2209
+    ],
+    [
+     "Unbarred Loose Spiral",
+     0.2085
+    ]
+   ]
+  },
+  {
+   "file": "unseen_cat_not_a_galaxy.jpg",
+   "label": "Merging",
+   "confidence": 0.7127,
+   "uncertain": false,
+   "top3": [
+    [
+     "Merging",
+     0.7127
+    ],
+    [
+     "Unbarred Loose Spiral",
+     0.1356
+    ],
+    [
+     "Barred Spiral",
+     0.0661
+    ]
+   ]
+  },
+  {
+   "file": "unseen_sombrero_m104.jpg",
+   "label": "Merging",
+   "confidence": 0.4753,
+   "uncertain": true,
+   "top3": [
+    [
+     "Merging",
+     0.4753
+    ],
+    [
+     "Edge-on without Bulge",
+     0.2983
+    ],
+    [
+     "Unbarred Tight Spiral",
+     0.0563
+    ]
+   ]
+  }
+ ],
+ "invalid": [
+  {
+   "case": "empty file",
+   "status": 400,
+   "message": "The uploaded file is empty."
+  },
+  {
+   "case": "text renamed .png",
+   "status": 400,
+   "message": "That file is not a readable image. Use PNG, JPEG or WebP."
+  },
+  {
+   "case": "GIF image",
+   "status": 400,
+   "message": "Unsupported image type GIF. Use PNG, JPEG or WebP."
+  },
+  {
+   "case": "image 8x8 px",
+   "status": 400,
+   "message": "Image is too small. Minimum side is 32 pixels."
+  },
+  {
+   "case": "no file field",
+   "status": 400,
+   "message": "No image uploaded. Choose a PNG, JPEG or WebP file."
+  }
+ ],
+ "latency": {
+  "median_ms": 13.2,
+  "p95_ms": 14.6,
+  "n": 30
+ },
+ "n_tests": 13
+}
