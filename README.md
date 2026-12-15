@@ -1,5 +1,9 @@
 # Galaxy Morphology Classifier (Galaxy10 DECaLS, ResNet-18)
 
+**Live demo (public, runs in a GitHub Codespace):** https://sturdy-space-succotash-r7gv495vp5x425jj4-5000.app.github.dev
+
+**Open your own Codespace:** https://codespaces.new/EsramManohar/galaxy10-app (after it starts, open port 5000; if the page does not load, run `bash start.sh` in the terminal and set port 5000 to Public in the Ports tab).
+
 Upload a galaxy image, get one of 10 morphology classes, a confidence, and an *uncertain* flag
 (top probability below 0.65). CPU only. Decision support for research triage, not scientific ground truth.
 
