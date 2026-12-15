@@ -4,7 +4,7 @@
 <meta name="description" content="Upload a galaxy image and a ResNet-18 trained on Galaxy10 DECaLS suggests one of 10 morphology classes.">
 <style>
 :root{--bg:#04060f;--glass:rgba(14,20,44,.62);--line:rgba(140,165,255,.18);--fg:#eaf0ff;--mut:#9fb0da;--acc:#8fb0ff;--acc2:#c79bff;--ok:#3ddc97;--warn:#ffb454}
-*{box-sizing:border-box}html{scroll-behavior:smooth}
+*{box-sizing:border-box}html.lenis,html.lenis body{height:auto}.lenis.lenis-smooth{scroll-behavior:auto!important}.lenis.lenis-stopped{overflow:hidden}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:hidden}
 #sky{position:fixed;inset:0;width:100%;height:100%;z-index:-2;display:block}
 .nebula{position:fixed;inset:0;z-index:-3;background:
@@ -37,7 +37,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px so
 .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}.steps .card{padding:16px}.steps b{color:var(--acc)}
 .rv{opacity:0;transform:translateY(18px);transition:opacity .6s,transform .6s}.rv.in{opacity:1;transform:none}
 footer{text-align:center;color:var(--mut);padding:50px 20px 60px;font-size:.9rem}footer a{color:var(--acc)}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.rv{opacity:1;transform:none;transition:none}}
+@media(prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}}
 </style></head><body>
 <div class="nebula"></div><canvas id="sky"></canvas>
 <nav><b>&#10022; Galaxy Classifier</b><a href="#try">Try it</a><a href="#how">How it works</a>{% if m %}<a href="#results">Results</a>{% endif %}<a href="#limits">Limits</a></nav>
@@ -99,6 +99,7 @@ footer{text-align:center;color:var(--mut);padding:50px 20px 60px;font-size:.9rem
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js"></script>
 <script>
 // smooth inertial scroll (Lenis); falls back to CSS smooth scroll if the CDN is blocked
+if(!window.Lenis)document.documentElement.style.scrollBehavior="smooth";
 if(window.Lenis&&!matchMedia("(prefers-reduced-motion:reduce)").matches){const L=new Lenis({lerp:.09});(function r(t){L.raf(t);requestAnimationFrame(r)})(0);
   document.querySelectorAll('a[href^="#"]').forEach(a=>a.addEventListener("click",e=>{e.preventDefault();L.scrollTo(a.getAttribute("href"),{offset:-60})}))}
 // starfield: ~160 stars, parallax with scroll, paused when the tab is hidden
