@@ -116,19 +116,20 @@ if(window.Lenis&&!matchMedia("(prefers-reduced-motion:reduce)").matches){const L
   size();requestAnimationFrame(draw);
 })();
 // reveal on scroll
-const io=new IntersectionObserver(e=>e.forEach(i=>{if(i.isIntersecting){i.target.classList.add('in');io.unobserve(i.target)}}),{threshold:.12});
+var io=new IntersectionObserver(e=>e.forEach(i=>{if(i.isIntersecting){i.target.classList.add('in');io.unobserve(i.target)}}),{threshold:.12});
 document.querySelectorAll('.rv').forEach(n=>io.observe(n));
+(function(){
 // upload + classify
-const f=document.getElementById('f'),pv=document.getElementById('pv'),go=document.getElementById('go'),drop=document.getElementById('drop');
+const fileIn=document.getElementById('f'),pv=document.getElementById('pv'),go=document.getElementById('go'),drop=document.getElementById('drop');
 function pick(file){if(!file)return;pv.src=URL.createObjectURL(file);pv.style.display='block';document.getElementById('dl').textContent=file.name}
-f.onchange=()=>pick(f.files[0]);
+fileIn.onchange=()=>pick(fileIn.files[0]);
 ['dragenter','dragover'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('on')}));
 ['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('on')}));
-drop.addEventListener('drop',ev=>{if(ev.dataTransfer.files[0]){f.files=ev.dataTransfer.files;pick(f.files[0])}});
+drop.addEventListener('drop',ev=>{if(ev.dataTransfer.files[0]){fileIn.files=ev.dataTransfer.files;pick(fileIn.files[0])}});
 go.onclick=async()=>{
   const err=document.getElementById('err'),res=document.getElementById('res');err.textContent='';res.style.display='none';
-  if(!f.files[0]){err.textContent='Choose an image first.';return}
-  const fd=new FormData();fd.append('image',f.files[0]);go.disabled=true;
+  if(!fileIn.files[0]){err.textContent='Choose an image first.';return}
+  const fd=new FormData();fd.append('image',fileIn.files[0]);go.disabled=true;
   try{
     const r=await fetch('/api/predict',{method:'POST',body:fd});let j;
     try{j=await r.json()}catch(e){j={error:'Server error ('+r.status+').'}}
@@ -141,4 +142,4 @@ go.onclick=async()=>{
     document.getElementById('st').textContent=j.statement;res.style.display='block';
   }catch(e){err.textContent='Could not reach the server.'}finally{go.disabled=false}
 };
-</script></body></html>
+})();</script></body></html>
